@@ -1,265 +1,96 @@
--- view-uri benzinarii.
--- depinde de: db/schema/.
-
 USE BENZINARII;
 
--- 1. v_bon_complet: toate liniile unui bon (carburant si ev), cu baza impozabila, tva si total per linie
--- folosit in aplicatie pentru afisarea bonului fiscal si pentru calculul totalului de plata.
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE VIEW v_bon_complet AS
-SELECT
-    b.id_bon,
-    b.id_statie,
-    s.denumire AS denumire_statie,
-    s.cui AS cui_statie,
-    b.id_angajat,
-    CONCAT(a.nume, ' ', a.prenume) AS angajat,
-    b.numar_bon,
-    b.data_ora,
-    b.stare AS stare_bon,
-    'ALIMENTARE' AS tip_linie,
-    al.id_alimentare AS id_linie,
-    al.id_duza AS id_duza_conector,
-    tc.denumire AS produs,
-    al.litri AS cantitate,
-    al.pret_litru AS pret_unitar,
-    al.tva_procent,
-    al.litri * al.pret_litru AS valoare,
-    al.litri * al.pret_litru / (1 + al.tva_procent / 100) AS baza_impozabila,
-    al.litri * al.pret_litru - al.litri * al.pret_litru / (1 + al.tva_procent / 100) AS valoare_tva
-FROM BON b
-JOIN STATIE s ON b.id_statie = s.id_statie
-JOIN ANGAJAT a ON b.id_angajat = a.id_angajat
-JOIN ALIMENTARE al ON al.id_bon = b.id_bon
-JOIN DUZA d ON al.id_duza = d.id_duza
-JOIN REZERVOR r ON d.id_rezervor = r.id_rezervor
-JOIN TIP_CARBURANT tc ON r.id_tip_carburant = tc.id_tip_carburant
-WHERE b.stare = 'valid'
-
-UNION ALL
-
-SELECT
-    b.id_bon,
-    b.id_statie,
-    s.denumire AS denumire_statie,
-    s.cui AS cui_statie,
-    b.id_angajat,
-    CONCAT(a.nume, ' ', a.prenume) AS angajat,
-    b.numar_bon,
-    b.data_ora,
-    b.stare AS stare_bon,
-    'INCARCARE_EV' AS tip_linie,
-    inc.id_incarcare AS id_linie,
-    inc.id_conector AS id_duza_conector,
-    'Incarcare EV' AS produs,
-    inc.kwh AS cantitate,
-    inc.pret_kwh AS pret_unitar,
-    inc.tva_procent,
-    inc.kwh * inc.pret_kwh AS valoare,
-    inc.kwh * inc.pret_kwh / (1 + inc.tva_procent / 100) AS baza_impozabila,
-    inc.kwh * inc.pret_kwh - inc.kwh * inc.pret_kwh / (1 + inc.tva_procent / 100) AS valoare_tva
-FROM BON b
-JOIN STATIE s ON b.id_statie = s.id_statie
-JOIN ANGAJAT a ON b.id_angajat = a.id_angajat
-JOIN INCARCARE_EV inc ON inc.id_bon = b.id_bon
-WHERE b.stare = 'valid';
-
--- 2. v_stare_alimentare_incarcare: starea fiec�rei alimentari/incarcari (neplatita / platita / incident)
--- folosit in aplicatie pentru lista de incasari pendente (casier vede ce trebuie platit)
-CREATE VIEW v_stare_alimentare_incarcare AS
-SELECT
-    'ALIMENTARE' AS tip,
-    al.id_alimentare AS id_vanzare,
-    al.id_duza,
-    al.data_ora,
-    al.litri * al.pret_litru AS valoare_datorata,
-    CASE
-        WHEN i.id_incident IS NOT NULL THEN 'incident'
-        WHEN al.id_bon IS NOT NULL THEN 'platita'
-        ELSE 'neplatita'
-    END AS stare
+-- V01. Alimentarile si incarcarile EV, cu valoarea si starea lor.
+CREATE VIEW v_vanzari AS
+SELECT 'ALIMENTARE' COLLATE utf8mb4_unicode_ci AS tip, al.id_alimentare AS id_vanzare,
+       p.id_statie, p.numar AS numar_echipament, d.numar AS numar_duza,
+       al.id_tip_carburant, tc.denumire AS produs, al.data_ora, al.id_bon,
+       al.litri AS cantitate, 'l' AS unitate, al.pret_litru AS pret_unitar, al.tva_procent,
+       ROUND(al.litri * al.pret_litru, 2) AS valoare, i.id_incident,
+       CASE WHEN b.stare = 'valid' THEN 'platita'
+            WHEN i.stare IN ('deschis', 'anuntata politia') THEN 'incident'
+            WHEN i.stare = 'inchis' THEN 'inchisa'
+            ELSE 'neplatita' END COLLATE utf8mb4_unicode_ci AS stare
 FROM ALIMENTARE al
+JOIN DUZA d ON d.id_duza = al.id_duza
+JOIN POMPA p ON p.id_pompa = d.id_pompa
+JOIN TIP_CARBURANT tc ON tc.id_tip_carburant = al.id_tip_carburant
+LEFT JOIN BON b ON b.id_bon = al.id_bon
 LEFT JOIN INCIDENT_NEPLATA i ON i.id_alimentare = al.id_alimentare
-
 UNION ALL
-
-SELECT
-    'INCARCARE_EV' AS tip,
-    inc.id_incarcare AS id_vanzare,
-    inc.id_conector AS id_duza,
-    inc.data_ora_start AS data_ora,
-    inc.kwh * inc.pret_kwh AS valoare_datorata,
-    CASE
-        WHEN i.id_incident IS NOT NULL THEN 'incident'
-        WHEN inc.id_bon IS NOT NULL THEN 'platita'
-        ELSE 'neplatita'
-    END AS stare
+SELECT 'INCARCARE_EV' COLLATE utf8mb4_unicode_ci, inc.id_incarcare,
+       se.id_statie, se.numar, c.numar,
+       NULL, 'Incarcare EV', inc.data_ora_start, inc.id_bon,
+       inc.kwh, 'kWh', inc.pret_kwh, inc.tva_procent,
+       ROUND(inc.kwh * inc.pret_kwh, 2), i.id_incident,
+       CASE WHEN b.stare = 'valid' THEN 'platita'
+            WHEN inc.data_ora_sfarsit IS NULL THEN 'in_desfasurare'
+            WHEN i.stare IN ('deschis', 'anuntata politia') THEN 'incident'
+            WHEN i.stare = 'inchis' THEN 'inchisa'
+            ELSE 'neplatita' END COLLATE utf8mb4_unicode_ci
 FROM INCARCARE_EV inc
+JOIN CONECTOR c ON c.id_conector = inc.id_conector
+JOIN STATIE_EV se ON se.id_statie_ev = c.id_statie_ev
+LEFT JOIN BON b ON b.id_bon = inc.id_bon
 LEFT JOIN INCIDENT_NEPLATA i ON i.id_incarcare = inc.id_incarcare;
 
--- 3. v_alerte_stoc: rezervoarele cu stoc_curent < nivel_minim (doar carburant).
--- folosit in aplicatie pentru alertele managerului de statie.
-CREATE VIEW v_alerte_stoc AS
-SELECT
-    r.id_rezervor,
-    r.id_statie,
-    s.denumire AS denumire_statie,
-    r.numar,
-    tc.denumire AS carburant,
-    r.capacitate_max,
-    r.stoc_curent,
-    r.nivel_minim,
-    (r.nivel_minim - r.stoc_curent) AS lipsa_la_minim
-FROM REZERVOR r
-JOIN STATIE s ON r.id_statie = s.id_statie
-JOIN TIP_CARBURANT tc ON r.id_tip_carburant = tc.id_tip_carburant
-WHERE r.stoc_curent < r.nivel_minim;
+-- V02. Liniile bonului.
+CREATE VIEW v_bon_complet AS
+SELECT b.id_bon, b.id_statie, s.denumire AS denumire_statie, s.cui,
+       s.localitate, s.strada, s.numar AS numar_adresa,
+       b.id_angajat, CONCAT(a.nume, ' ', a.prenume) AS angajat,
+       b.numar_bon, b.data_ora, v.tip, v.id_vanzare,
+       v.numar_echipament, v.numar_duza, v.id_tip_carburant, v.produs,
+       v.cantitate, v.unitate, v.pret_unitar, v.tva_procent, v.valoare,
+       ROUND(v.valoare / (1 + v.tva_procent / 100), 2) AS baza_impozabila,
+       v.valoare - ROUND(v.valoare / (1 + v.tva_procent / 100), 2) AS valoare_tva
+FROM BON b
+JOIN STATIE s ON s.id_statie = b.id_statie
+JOIN ANGAJAT a ON a.id_angajat = b.id_angajat
+JOIN v_vanzari v ON v.id_bon = b.id_bon AND v.id_statie = b.id_statie
+WHERE b.stare = 'valid';
 
--- 4. v_preturi_curente: pretul curent (data_sfarsit null) carburant si ev, per statie.
--- folosit in aplicatie pentru afisarea preturilor la pompa / conector.
-CREATE VIEW v_preturi_curente AS
-SELECT
-    'CARBURANT' AS tip,
-    p.id_statie,
-    s.denumire AS denumire_statie,
-    p.id_tip_carburant,
-    tc.denumire AS denumire_carb,
-    p.pret AS valoare,
-    p.data_inceput
-FROM PRET_CARBURANT p
-JOIN STATIE s ON p.id_statie = s.id_statie
-JOIN TIP_CARBURANT tc ON p.id_tip_carburant = tc.id_tip_carburant
-WHERE p.data_sfarsit IS NULL
-
-UNION ALL
-
-SELECT
-    'EV' AS tip,
-    p.id_statie,
-    s.denumire AS denumire_statie,
-    NULL AS id_tip_carburant,
-    NULL AS denumire_carb,
-    p.pret_kwh AS valoare,
-    p.data_inceput
-FROM PRET_EV p
-JOIN STATIE s ON p.id_statie = s.id_statie
-WHERE p.data_sfarsit IS NULL;
-
--- 5. v_stoc_rezervoare: stocul actual al fiec�rui rezervor.
--- tolosit in aplicatie pentru pagina de stocuri (manager).
+-- V03. Stocurile rezervoarelor si alertele de nivel minim.
 CREATE VIEW v_stoc_rezervoare AS
-SELECT
-    r.id_rezervor,
-    r.id_statie,
-    s.denumire AS denumire_statie,
-    r.numar,
-    tc.denumire AS carburant,
-    r.capacitate_max,
-    r.stoc_curent,
-    r.nivel_minim,
-    (r.capacitate_max - r.stoc_curent) AS spatiu_disponibil
+SELECT r.id_rezervor, r.id_statie, s.denumire AS denumire_statie,
+       s.activ AS statie_activa, r.numar, r.id_tip_carburant, tc.denumire AS carburant,
+       r.capacitate_max, r.stoc_curent, r.nivel_minim,
+       r.capacitate_max - r.stoc_curent AS spatiu_disponibil,
+       GREATEST(r.nivel_minim - r.stoc_curent, 0) AS lipsa_la_minim,
+       r.stoc_curent < r.nivel_minim AS alerta
 FROM REZERVOR r
-JOIN STATIE s ON r.id_statie = s.id_statie
-JOIN TIP_CARBURANT tc ON r.id_tip_carburant = tc.id_tip_carburant;
+JOIN STATIE s ON s.id_statie = r.id_statie
+JOIN TIP_CARBURANT tc ON tc.id_tip_carburant = r.id_tip_carburant;
 
--- 6. v_linii_bon: detalii pe fiecare linie de bon (unde s-a facut vanzarea).
--- folosit in aplicatie pentru detaliile bonului (pompa/duza/conector folosit).
-CREATE VIEW v_linii_bon AS
-SELECT
-    al.id_bon,
-    'ALIMENTARE' AS tip_linie,
-    al.id_alimentare AS id_linie,
-    d.id_duza,
-    d.numar AS numar_duza,
-    p.id_pompa,
-    p.numar AS numar_pompa,
-    r.id_rezervor,
-    r.numar AS numar_rezervor,
-    NULL AS id_conector,
-    NULL AS numar_conector,
-    al.litri AS cantitate
-FROM ALIMENTARE al
-JOIN DUZA d ON al.id_duza = d.id_duza
-JOIN POMPA p ON d.id_pompa = p.id_pompa
-JOIN REZERVOR r ON d.id_rezervor = r.id_rezervor
-
-UNION ALL
-
-SELECT
-    inc.id_bon,
-    'INCARCARE_EV' AS tip_linie,
-    inc.id_incarcare AS id_linie,
-    NULL AS id_duza,
-    NULL AS numar_duza,
-    NULL AS id_pompa,
-    NULL AS numar_pompa,
-    NULL AS id_rezervor,
-    NULL AS numar_rezervor,
-    c.id_conector,
-    c.numar AS numar_conector,
-    inc.kwh AS cantitate
-FROM INCARCARE_EV inc
-JOIN CONECTOR c ON inc.id_conector = c.id_conector;
-
--- 7. v_comenzi_stare: comenzi cu detaliile statiei, furnizorului si angajatului.
--- folosit in aplicatie pentru gestionarea comenzilor (manager/admin).
-CREATE VIEW v_comenzi_stare AS
-SELECT
-    c.id_comanda,
-    c.id_statie,
-    s.denumire AS denumire_statie,
-    c.id_furnizor,
-    f.denumire AS denumire_furnizor,
-    c.id_angajat,
-    CONCAT(a.nume, ' ', a.prenume) AS angajat,
-    c.data_comanda,
-    c.stare
+-- V04. Cantitatile comandate, livrate si ramase pe fiecare linie.
+CREATE VIEW v_comenzi_linii AS
+SELECT c.id_comanda, c.id_statie, s.denumire AS denumire_statie,
+       f.denumire AS furnizor, c.data_comanda, c.stare,
+       lc.id_linie_comanda, lc.id_tip_carburant, tc.denumire AS carburant,
+       lc.cantitate_comandata,
+       COALESCE(ll.cantitate_livrata, 0) AS cantitate_livrata,
+       GREATEST(lc.cantitate_comandata - COALESCE(ll.cantitate_livrata, 0), 0) AS cantitate_ramasa
 FROM COMANDA c
-JOIN STATIE s ON c.id_statie = s.id_statie
-JOIN FURNIZOR f ON c.id_furnizor = f.id_furnizor
-JOIN ANGAJAT a ON c.id_angajat = a.id_angajat;
+JOIN STATIE s ON s.id_statie = c.id_statie
+JOIN FURNIZOR f ON f.id_furnizor = c.id_furnizor
+JOIN LINIE_COMANDA lc ON lc.id_comanda = c.id_comanda
+JOIN TIP_CARBURANT tc ON tc.id_tip_carburant = lc.id_tip_carburant
+LEFT JOIN (
+    SELECT id_linie_comanda, SUM(cantitate_primita) AS cantitate_livrata
+    FROM LINIE_LIVRARE
+    GROUP BY id_linie_comanda
+) ll ON ll.id_linie_comanda = lc.id_linie_comanda;
 
--- 8. v_incidente_deschise: incidente deschise cu valoarea datorata si sursa (alimentare / incarcare).
--- folosit in aplicatie pentru pagina incidente (casier/manager).
-CREATE VIEW v_incidente_deschise AS
-SELECT
-    i.id_incident,
-    i.id_angajat,
-    CONCAT(a.nume, ' ', a.prenume) AS angajat,
-    i.nr_inmatriculare,
-    i.descriere,
-    i.data_ora,
-    i.stare,
-    'ALIMENTARE' AS tip_sursa,
-    al.id_alimentare AS id_sursa,
-    al.litri * al.pret_litru AS valoare_datorata,
-    st.id_statie
+-- V05. Incidentele si vanzarile pentru care au fost deschise.
+CREATE VIEW v_incidente AS
+SELECT i.id_incident, v.id_statie, v.tip, v.id_vanzare,
+       v.numar_echipament, v.numar_duza, v.produs, v.valoare AS valoare_datorata,
+       i.id_angajat, CONCAT(a.nume, ' ', a.prenume) AS angajat,
+       i.nr_inmatriculare, i.descriere, i.data_ora, i.stare,
+       v.stare AS stare_vanzare,
+       i.stare IN ('deschis', 'anuntata politia') AND v.stare <> 'platita' AS incident_activ
 FROM INCIDENT_NEPLATA i
-JOIN ANGAJAT a ON i.id_angajat = a.id_angajat
-JOIN ALIMENTARE al ON i.id_alimentare = al.id_alimentare
-JOIN DUZA d ON al.id_duza = d.id_duza
-JOIN REZERVOR r ON d.id_rezervor = r.id_rezervor
-JOIN STATIE st ON r.id_statie = st.id_statie
-WHERE i.stare <> 'inchis'
-
-UNION ALL
-
-SELECT
-    i.id_incident,
-    i.id_angajat,
-    CONCAT(a.nume, ' ', a.prenume) AS angajat,
-    i.nr_inmatriculare,
-    i.descriere,
-    i.data_ora,
-    i.stare,
-    'INCARCARE_EV' AS tip_sursa,
-    inc.id_incarcare AS id_sursa,
-    inc.kwh * inc.pret_kwh AS valoare_datorata,
-    st.id_statie
-FROM INCIDENT_NEPLATA i
-JOIN ANGAJAT a ON i.id_angajat = a.id_angajat
-JOIN INCARCARE_EV inc ON i.id_incarcare = inc.id_incarcare
-JOIN CONECTOR c ON inc.id_conector = c.id_conector
-JOIN STATIE_EV se ON c.id_statie_ev = se.id_statie_ev
-JOIN STATIE st ON se.id_statie = st.id_statie
-WHERE i.stare <> 'inchis';
+JOIN v_vanzari v ON v.id_incident = i.id_incident
+JOIN ANGAJAT a ON a.id_angajat = i.id_angajat;

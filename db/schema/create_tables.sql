@@ -1,5 +1,5 @@
 -- schema benzinarii
--- ordinea de rulare: 1. schema, 2. seed, 3. view-uri, 4. proceduri, 5. triggere, 6. interogari, 7. teste.
+-- ordine: schema, view-uri, proceduri, triggere, seed.
 
 DROP DATABASE IF EXISTS BENZINARII;
 
@@ -8,6 +8,7 @@ CREATE DATABASE BENZINARII;
 USE BENZINARII;
 
 -- tip_carburant: tipurile de carburant vandute
+
 CREATE TABLE TIP_CARBURANT (
     id_tip_carburant INT AUTO_INCREMENT PRIMARY KEY,
     denumire VARCHAR(100) NOT NULL UNIQUE,
@@ -66,12 +67,9 @@ CREATE TABLE ANGAJAT (
     utilizator VARCHAR(50) NOT NULL UNIQUE,
     parola_hash VARCHAR(255) NOT NULL,
     activ BOOLEAN NOT NULL DEFAULT TRUE,
-    --CHECK care permite adminul sa nu fie asociat unei statii si obliga casierul si managerul sa fie
-    CONSTRAINT chk_angajat_statie CHECK (
-        (functie = 'admin' AND id_statie IS NULL) OR
-        (functie <> 'admin' AND id_statie IS NOT NULL)
-    ),
-    CONSTRAINT fk_angajat_statie FOREIGN KEY (id_statie) REFERENCES STATIE(id_statie) ON DELETE RESTRICT
+
+    CONSTRAINT chk_angajat_statie CHECK ((functie = 'admin') = (id_statie IS NULL)), -- adminul are statia NULL
+    CONSTRAINT fk_angajat_statie FOREIGN KEY (id_statie) REFERENCES STATIE(id_statie) ON DELETE RESTRICT -- statiile cu angajati nu se pot sterge
 );
 
 -- pret_carburant: istoric preturi carburant pe statie
@@ -229,7 +227,7 @@ CREATE TABLE ALIMENTARE (
     tva_procent DECIMAL(5,2) NOT NULL,
     CONSTRAINT fk_alimentare_duza FOREIGN KEY (id_duza) REFERENCES DUZA(id_duza) ON DELETE RESTRICT,
     CONSTRAINT fk_alimentare_tip_carb FOREIGN KEY (id_tip_carburant) REFERENCES TIP_CARBURANT(id_tip_carburant) ON DELETE RESTRICT,
-    CONSTRAINT fk_alimentare_bon FOREIGN KEY (id_bon) REFERENCES BON(id_bon) ON DELETE SET NULL
+    CONSTRAINT fk_alimentare_bon FOREIGN KEY (id_bon) REFERENCES BON(id_bon) ON DELETE RESTRICT
 );
 
 -- incarcare_ev: incarcare ev la conector
@@ -243,7 +241,7 @@ CREATE TABLE INCARCARE_EV (
     pret_kwh DECIMAL(10,2) NOT NULL,
     tva_procent DECIMAL(5,2) NOT NULL,
     CONSTRAINT fk_incarcare_conector FOREIGN KEY (id_conector) REFERENCES CONECTOR(id_conector) ON DELETE RESTRICT,
-    CONSTRAINT fk_incarcare_bon FOREIGN KEY (id_bon) REFERENCES BON(id_bon) ON DELETE SET NULL
+    CONSTRAINT fk_incarcare_bon FOREIGN KEY (id_bon) REFERENCES BON(id_bon) ON DELETE RESTRICT
 );
 
 -- tranzactie: plata pentru un bon
@@ -255,7 +253,7 @@ CREATE TABLE TRANZACTIE (
     CONSTRAINT fk_tranzactie_bon FOREIGN KEY (id_bon) REFERENCES BON(id_bon) ON DELETE RESTRICT
 );
 
--- incident_neplata: incident deschis pentru o alimentare sau o incarcare neplatita
+-- incident_neplata
 
 CREATE TABLE INCIDENT_NEPLATA (
     id_incident INT AUTO_INCREMENT PRIMARY KEY,
@@ -266,8 +264,8 @@ CREATE TABLE INCIDENT_NEPLATA (
     descriere VARCHAR(500),
     data_ora DATETIME NOT NULL,
     stare ENUM('deschis','recuperat','anuntata politia','inchis') NOT NULL DEFAULT 'deschis',
-    --CHECK pt. blocarea inregistratii uni incident fara cel putin o legatura la alimentare sau incarcare
-    CONSTRAINT chk_incident_exact_una CHECK (
+
+    CONSTRAINT chk_incident_exact_una CHECK ( -- cel putin o alimentare de orice fel trebuie legata pe incident
         (id_alimentare IS NOT NULL AND id_incarcare IS NULL) OR
         (id_alimentare IS NULL AND id_incarcare IS NOT NULL)
     ),

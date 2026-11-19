@@ -1,11 +1,8 @@
-### IntelliJ IDEA ###
-out/
-!**/src/main/**/out/
-!**/src/test/**/out/
-.kotlin
-.idea/
-*.iml
-out/
-*.log
-fisier_secret/
+#fisiere generate de maven
+target/
 
+#configurari pentru IntelliJ IDEA
+/.idea/
+
+#datele de conectare la baza de date
+/app/server/src/main/resources/application-local.properties
