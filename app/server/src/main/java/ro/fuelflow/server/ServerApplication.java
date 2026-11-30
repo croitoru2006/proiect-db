@@ -8,11 +8,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class ServerApplication {
 
-private static Logger logger = LoggerFactory.getLogger(ServerApplication.class);
+    private static final Logger logger = LoggerFactory.getLogger(ServerApplication.class);
 
-	public static void main(String[] args) {
-		logger.info("test logger");
-		SpringApplication.run(ServerApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        logger.info("S-a apelat ServerApplication.main. Porneste serverul FuelFlow.");
+        SpringApplication.run(ServerApplication.class, args);
+    }
 }
