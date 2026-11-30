@@ -5,6 +5,7 @@ import ro.fuelflow.client.exceptions.JsonException;
 import ro.fuelflow.client.session.SessionManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -60,6 +61,12 @@ public class ApiClient {
             builder.timeout(REQUEST_TIMEOUT);
             builder.header("Content-Type", "application/json");
             builder.header("Accept", "application/json");
+
+            // Serverul foloseste acelasi ID in logurile fluxului de login.
+            String flowId = MDC.get("flow");
+            if (flowId != null && !flowId.isBlank()) {
+                builder.header("X-Flow-ID", flowId);
+            }
 
             // Obtinem tokenul din sesiune
             String token = sessionManager.getToken();
