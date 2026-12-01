@@ -1,20 +1,19 @@
 package ro.fuelflow.server.services;
 
-import org.springframework.stereotype.Service;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 import ro.fuelflow.server.dto.auth.LoginRequest;
 import ro.fuelflow.server.dto.auth.LoginResponse;
-import ro.fuelflow.server.models.Angajat;
 import ro.fuelflow.server.mappers.AuthMapper;
+import ro.fuelflow.server.models.Angajat;
 import ro.fuelflow.server.repositories.AngajatRepository;
 import ro.fuelflow.server.security.JwtService;
 
 import java.nio.charset.StandardCharsets;
 
+// Verifica autentificarea; citirea SQL, semnarea JWT si raspunsul HTTP raman in clasele lor.
 @Service
 public class AuthService {
 
@@ -25,6 +24,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuthMapper authMapper;
 
+    // Spring injecteaza repository-ul, verificarea BCrypt, serviciul JWT si mapperul DTO.
     public AuthService(AngajatRepository angajatRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
@@ -36,44 +36,31 @@ public class AuthService {
         this.authMapper = authMapper;
     }
 
+    // Returneaza datele sesiunii catre AuthController; null inseamna autentificare refuzata.
     public LoginResponse login(LoginRequest request) {
-
-        logger.debug("Verificare date de autentificare");
-
-        // Validam datele primite
-        if (request == null || request.getUsername() == null ||
-                request.getUsername().isBlank() ||
-                request.getPassword() == null ||
-                request.getPassword().isEmpty() ||
-                request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new BadCredentialsException("Date de autentificare incorecte.");
+        if (request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            logger.warn("Login refuzat: parola depaseste limita BCrypt");
+            return null;
         }
 
-        // Cautam angajatul in baza de date
-        Angajat angajat = angajatRepository
-                .findByUsername(request.getUsername().trim())
-                .orElseThrow(() ->
-                        new BadCredentialsException("Date de autentificare incorecte."));
+        Angajat angajat = angajatRepository.findByUsername(request.getUsername().strip()).orElse(null);
 
-        // Verificam daca parola corespunde hash-ului din baza de date
-        boolean validPassword = passwordEncoder.matches(
-                request.getPassword(),
-                angajat.getParolaHash()
-        );
+        if (angajat == null) {
+            logger.warn("Login refuzat: cont inexistent, inactiv sau statie inactiva");
+            return null;
+        }
 
-        // Verificam parola si daca angajatul este activ
+        boolean validPassword = passwordEncoder.matches(request.getPassword(), angajat.getParolaHash());
+
         if (!validPassword || !angajat.isActiv()) {
-            throw new BadCredentialsException("Date de autentificare incorecte.");
+            logger.warn("Login refuzat: parola incorecta sau cont inactiv");
+            return null;
         }
 
-        // Generam tokenul JWT
         String token = jwtService.generateToken(angajat);
+        logger.info("Login reusit: angajat {}, rol {}, statie {}",
+                angajat.getIdAngajat(), angajat.getFunctie(), angajat.getIdStatie());
 
-        // Construim raspunsul pentru client
-        LoginResponse response = authMapper.toLoginResponse(angajat, token);
-
-        logger.info("Autentificare reusita");
-
-        return response;
+        return authMapper.toLoginResponse(angajat, token);
     }
 }

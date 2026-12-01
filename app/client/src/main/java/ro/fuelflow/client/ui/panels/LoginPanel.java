@@ -5,6 +5,7 @@ import java.awt.*;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 
+// Formularul de autentificare; aspectul ramane aici, iar cererea HTTP este in controller.
 public final class LoginPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -18,6 +19,7 @@ public final class LoginPanel extends JPanel {
     private final JLabel mesajLabel;
     private final JButton loginButton;
 
+    // ClientApplication creeaza panoul si il transmite catre LoginPanelController.
     public LoginPanel() {
         utilizatorField = new JTextField();
         parolaField = new JPasswordField();
@@ -30,6 +32,7 @@ public final class LoginPanel extends JPanel {
         add(createForm(), new GridBagConstraints());
     }
 
+    // Construieste si returneaza formularul care este adaugat in centrul panoului.
     private JPanel createForm() {
 
         JPanel panou = new JPanel(new GridBagLayout());
@@ -195,6 +198,7 @@ public final class LoginPanel extends JPanel {
         return panou;
     }
 
+    // Aplica acelasi aspect campurilor de utilizator si parola.
     private void configureField(JTextField field) {
 
         field.setFont(new Font("Segoe UI", Font.PLAIN, 14));
@@ -207,6 +211,7 @@ public final class LoginPanel extends JPanel {
         ));
     }
 
+    // Deseneaza si returneaza iconita folosita langa titlul FuelFlow.
     private BufferedImage creeazaIconita() {
 
         BufferedImage iconita = new BufferedImage(
@@ -247,35 +252,43 @@ public final class LoginPanel extends JPanel {
         return iconita;
     }
 
+    // Returneaza utilizatorul introdus catre controllerul de login.
     public String getUsername() {
         return utilizatorField.getText();
     }
 
+    // Returneaza parola catre controller, care goleste apoi vectorul de caractere.
     public char[] getPassword() {
         return parolaField.getPassword();
     }
 
+    // Controllerul inregistreaza actiunea butonului si a tastei Enter.
     public void addLoginListener(ActionListener listener) {
         loginButton.addActionListener(listener);
     }
 
+    // Afiseaza mesajul controllerului, cu caracterele HTML escapate.
     public void showMessage(String message) {
         String escaped = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         mesajLabel.setText("<html>" + escaped + "</html>");
     }
 
+    // Goleste campul dupa autentificare sau la revenirea in login.
     public void clearPassword() {
         parolaField.setText("");
     }
 
+    // Controllerul blocheaza butonul cat timp cererea de login este in curs.
     public void setLoginEnabled(boolean enabled) {
         loginButton.setEnabled(enabled);
     }
 
+    // Muta cursorul in utilizator cand formularul trebuie completat.
     public void focusUsername() {
         utilizatorField.requestFocusInWindow();
     }
 
+    // Muta cursorul in parola dupa o incercare de autentificare refuzata.
     public void focusPassword() {
         parolaField.requestFocusInWindow();
     }
