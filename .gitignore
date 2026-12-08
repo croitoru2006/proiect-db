@@ -1,8 +1,14 @@
 #fisiere generate de maven
 target/
 
+#teste locale pentru client si server
+/app/client/src/test/
+/app/server/src/test/
+
 #configurari pentru IntelliJ IDEA
 /.idea/
 
 #datele de conectare la baza de date
 /app/server/src/main/resources/application-local.properties
+
+

@@ -14,7 +14,7 @@ import ro.fuelflow.client.ui.panels.LivrariPanel;
 import java.time.LocalDate;
 
 // Leaga formularul de receptie de comenzile existente si istoricul statiei.
-public class LivrariController {
+public class LivrariController implements ScreenController {
 
     private final LivrariPanel panel;
     private final CasierApi api;
@@ -22,7 +22,7 @@ public class LivrariController {
     private final PollingManager polling;
     private ReceptieOptions options;
 
-    // ClientApplication injecteaza componentele; controllerul isi creeaza timerul propriu.
+    // StatieController injecteaza componentele; controllerul isi creeaza timerul propriu.
     public LivrariController(LivrariPanel panel, CasierApi api,
                              SessionManager sessions, Runnable expired) {
 
@@ -35,12 +35,14 @@ public class LivrariController {
     }
 
     // Navigation activeaza citirea istoricului si a optiunilor.
+    @Override
     public void start() {
         tasks.start();
         polling.start();
     }
 
     // Navigation opreste timerul si invalideaza formularul la iesire.
+    @Override
     public void stop() {
         polling.stop();
         tasks.stop();
@@ -56,9 +58,9 @@ public class LivrariController {
         }
 
         tasks.load("Lista receptii", () -> readSnapshot(day), snapshot -> {
-            options = snapshot.getOptions();
+            options = snapshot.options;
             panel.setReady(true);
-            panel.showRows(snapshot.getHistory());
+            panel.showRows(snapshot.history);
         });
     }
 
@@ -66,12 +68,12 @@ public class LivrariController {
     private ResponseEntity<Snapshot> readSnapshot(LocalDate day) {
         ResponseEntity<LivrareResponse[]> history = api.deliveries(day);
         if (!history.getStatusCode().is2xxSuccessful()) {
-            return ResponseEntity.status(history.getStatusCode()).build();
+            return ResponseEntity.status(history.getStatusCode()).headers(history.getHeaders()).build();
         }
 
         ResponseEntity<ReceptieOptions> choices = api.deliveryOptions();
         if (!choices.getStatusCode().is2xxSuccessful()) {
-            return ResponseEntity.status(choices.getStatusCode()).build();
+            return ResponseEntity.status(choices.getStatusCode()).headers(choices.getHeaders()).build();
         }
 
         return ResponseEntity.ok(new Snapshot(history.getBody(), choices.getBody()));
@@ -116,14 +118,5 @@ public class LivrariController {
             this.options = options;
         }
 
-        // Returneaza istoricul catre callback-ul Swing.
-        public LivrareResponse[] getHistory() {
-            return history;
-        }
-
-        // Returneaza optiunile catre callback-ul care pregateste formularul.
-        public ReceptieOptions getOptions() {
-            return options;
-        }
     }
 }

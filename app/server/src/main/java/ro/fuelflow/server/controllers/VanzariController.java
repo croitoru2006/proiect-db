@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ro.fuelflow.server.dto.vanzari.VanzareResponse;
 import ro.fuelflow.server.models.Angajat;
-import ro.fuelflow.server.security.CasierAccess;
+import ro.fuelflow.server.security.StatieAccess;
 import ro.fuelflow.server.services.VanzariService;
 
 import java.util.List;
@@ -20,10 +20,10 @@ import java.util.List;
 public class VanzariController {
 
     private final VanzariService service;
-    private final CasierAccess access;
+    private final StatieAccess access;
 
     // Spring injecteaza serviciul de vanzari si verificarea contului curent.
-    public VanzariController(VanzariService service, CasierAccess access) {
+    public VanzariController(VanzariService service, StatieAccess access) {
         this.service = service;
         this.access = access;
     }

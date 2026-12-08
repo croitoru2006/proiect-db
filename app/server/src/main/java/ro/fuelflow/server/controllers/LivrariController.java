@@ -11,7 +11,7 @@ import ro.fuelflow.server.dto.livrari.LivrareRequest;
 import ro.fuelflow.server.dto.livrari.LivrareResponse;
 import ro.fuelflow.server.dto.livrari.ReceptieOptions;
 import ro.fuelflow.server.models.Angajat;
-import ro.fuelflow.server.security.CasierAccess;
+import ro.fuelflow.server.security.StatieAccess;
 import ro.fuelflow.server.services.LivrariService;
 
 import java.time.LocalDate;
@@ -24,10 +24,10 @@ import java.util.List;
 public class LivrariController {
 
     private final LivrariService service;
-    private final CasierAccess access;
+    private final StatieAccess access;
 
     // Spring injecteaza serviciul de livrari si verificarea contului.
-    public LivrariController(LivrariService service, CasierAccess access) {
+    public LivrariController(LivrariService service, StatieAccess access) {
         this.service = service;
         this.access = access;
     }
@@ -69,8 +69,11 @@ public class LivrariController {
         }
 
         List<LivrareResponse> rows = service.receive(employee, request);
-        return rows == null ? ResponseEntity.badRequest().build() : ResponseEntity.ok(rows);
+        if (rows == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(rows);
     }
 
-    // De implementat pentru manager/admin: plasarea si administrarea comenzilor.
+    // Comenzile sunt gestionate separat de ComenziController, cu acces de manager.
 }

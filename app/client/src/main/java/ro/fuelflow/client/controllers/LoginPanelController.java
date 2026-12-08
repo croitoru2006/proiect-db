@@ -13,23 +13,21 @@ import java.util.Arrays;
 import java.util.function.Consumer;
 
 // Leaga formularul de autentificare; TaskRunner executa HTTP-ul si logheaza problemele.
-public class LoginPanelController {
+public class LoginPanelController implements ScreenController {
 
     private static final Logger logger = LoggerFactory.getLogger(LoginPanelController.class);
 
     private final LoginPanel panel;
     private final AuthApi api;
-    private final SessionManager sessions;
     private final Consumer<Session> onLogin;
     private final TaskRunner tasks;
 
-    // ClientApplication injecteaza manual componentele si metoda care deschide panoul casierului.
+    // ClientApplication injecteaza manual componentele si metoda care deschide zona rolului conectat.
     public LoginPanelController(LoginPanel panel, AuthApi api,
                                 SessionManager sessions, Consumer<Session> onLogin) {
 
         this.panel = panel;
         this.api = api;
-        this.sessions = sessions;
         this.onLogin = onLogin;
         tasks = new TaskRunner(sessions, busy -> panel.setLoginEnabled(!busy), panel::showMessage, () -> {
         });
@@ -37,12 +35,14 @@ public class LoginPanelController {
     }
 
     // Navigation activeaza formularul cand afiseaza loginul.
+    @Override
     public void start() {
         tasks.start();
         panel.focusUsername();
     }
 
     // Navigation invalideaza cererile intarziate cand utilizatorul paraseste loginul.
+    @Override
     public void stop() {
         tasks.stop();
     }
@@ -69,7 +69,7 @@ public class LoginPanelController {
         }, this::authenticated, panel::clearPassword);
     }
 
-    // Creeaza sesiunea pentru casier si o returneaza aplicatiei prin callback.
+    // Creeaza sesiunea casierului sau managerului si o returneaza aplicatiei prin callback.
     private void authenticated(LoginResponse response) {
         if (response.getToken() == null || response.getToken().isBlank()) {
             logger.warn("Raspuns de login fara token");
@@ -77,16 +77,15 @@ public class LoginPanelController {
             return;
         }
 
-        if (!"CASIER".equals(response.getRole())) {
-            // De implementat: interfata managerului si interfata administratorului.
+        if (!"CASIER".equals(response.getRole()) && !"MANAGER".equals(response.getRole()) && !"ADMIN".equals(response.getRole())) {
             logger.info("Interfata pentru rolul {} nu este implementata", response.getRole());
             panel.showMessage("Interfața acestui rol va fi implementată ulterior.");
             return;
         }
 
-        if (response.getStationId() == null || response.getStationId() <= 0) {
-            logger.warn("Raspuns de login fara statia casierului");
-            panel.showMessage("Contul de casier nu are o stație validă.");
+        if (!"ADMIN".equals(response.getRole()) && (response.getStationId() == null || response.getStationId() <= 0)) {
+            logger.warn("Raspuns de login fara statia operatorului");
+            panel.showMessage("Contul nu are o stație validă.");
             return;
         }
 
@@ -95,7 +94,6 @@ public class LoginPanelController {
 
         panel.clearPassword();
         panel.showMessage(" ");
-        sessions.startSession(session);
         logger.info("Autentificare reusita, statie {}", session.getStationId());
         onLogin.accept(session);
     }

@@ -13,7 +13,7 @@ import ro.fuelflow.client.api.dto.vanzari.VanzareResponse;
 import java.time.LocalDate;
 import java.util.Map;
 
-// Grupa HTTP a casierului; ClientApplication o creeaza cu ApiClient legat de sesiunea curenta.
+// Grupa HTTP a casierului; StatieController o creeaza cu ApiClient legat de sesiunea curenta.
 public class CasierApi {
 
     private final ApiClient api;

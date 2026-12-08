@@ -25,7 +25,7 @@ public class BonuriRepository {
             JOIN STATIE s ON s.id_statie = b.id_statie
             JOIN ANGAJAT a ON a.id_angajat = b.id_angajat
             LEFT JOIN TRANZACTIE t ON t.id_bon = b.id_bon
-            WHERE b.id_statie = ? AND b.id_angajat = ?
+            WHERE b.id_statie = ? AND (? IS NULL OR b.id_angajat = ?)
             """;
 
     private final JdbcTemplate jdbc;
@@ -63,13 +63,13 @@ public class BonuriRepository {
     }
 
     // Returneaza serviciului bonurile proprii din ziua aleasa, inclusiv cele anulate.
-    public List<BonResponse> list(long stationId, long employeeId, LocalDate day) {
+    public List<BonResponse> list(long stationId, Long employeeId, LocalDate day) {
         String sql = HEADER
                 + " AND b.data_ora >= ? AND b.data_ora < ?"
                 + " GROUP BY b.id_bon ORDER BY b.data_ora DESC, b.id_bon DESC";
 
         List<BonResponse> rows = jdbc.query(sql, new DataClassRowMapper<>(BonResponse.class),
-                stationId, employeeId, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+                stationId, employeeId, employeeId, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
 
         for (BonResponse receipt : rows) {
             receipt.setLinii(List.of());
@@ -79,11 +79,11 @@ public class BonuriRepository {
     }
 
     // Returneaza serviciului bonul propriu cu linii si TVA sau null daca nu este accesibil.
-    public BonResponse detail(long id, long stationId, long employeeId) {
+    public BonResponse detail(long id, long stationId, Long employeeId) {
         List<BonResponse> rows = jdbc.query(
                 HEADER + " AND b.id_bon = ? GROUP BY b.id_bon",
                 new DataClassRowMapper<>(BonResponse.class),
-                stationId, employeeId, id
+                stationId, employeeId, employeeId, id
         );
 
         if (rows.isEmpty()) {
@@ -105,12 +105,12 @@ public class BonuriRepository {
     }
 
     // T05 desprinde vanzarile si pastreaza bonul anulat; returneaza serviciului daca a fost modificat.
-    public boolean cancel(long id, long stationId, long employeeId) {
+    public boolean cancel(long id, long stationId, Long employeeId) {
         String sql = """
                 UPDATE BON SET stare = 'anulat'
-                WHERE id_bon = ? AND id_statie = ? AND id_angajat = ? AND stare = 'valid'
+                WHERE id_bon = ? AND id_statie = ? AND (? IS NULL OR id_angajat = ?) AND stare = 'valid'
                 """;
 
-        return jdbc.update(sql, id, stationId, employeeId) == 1;
+        return jdbc.update(sql, id, stationId, employeeId, employeeId) == 1;
     }
 }

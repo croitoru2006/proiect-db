@@ -10,7 +10,7 @@ public class SessionManager {
     private static final Logger logger = LoggerFactory.getLogger(SessionManager.class);
     private volatile Session session;
 
-    // LoginPanelController inregistreaza aici sesiunea primita dupa autentificare.
+    // ClientApplication inregistreaza sesiunea dupa login sau schimbarea statiei.
     public void startSession(Session session) {
 
         this.session = session;

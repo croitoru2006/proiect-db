@@ -34,4 +34,10 @@ public class StatieRepository {
 
         return true;
     }
+
+    // Administratorul poate selecta si o statie inactiva pentru a-i consulta istoricul.
+    public String name(long stationId) {
+        List<String> rows = jdbc.queryForList("SELECT denumire FROM STATIE WHERE id_statie = ?", String.class, stationId);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
 }

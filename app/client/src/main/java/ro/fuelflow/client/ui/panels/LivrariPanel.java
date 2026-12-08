@@ -22,12 +22,13 @@ public class LivrariPanel extends JPanel {
     private final JTable table = UiStyle.table(model);
 
     private boolean ready;
+    private boolean busy;
     private Runnable onLoad = () -> {
     };
     private Runnable onReceive = () -> {
     };
 
-    // ClientApplication creeaza panoul si LivrariController ii leaga actiunile.
+    // StatieController creeaza panoul si LivrariController ii leaga actiunile.
     public LivrariPanel() {
         setLayout(new BorderLayout(0, 16));
         setOpaque(false);
@@ -88,16 +89,18 @@ public class LivrariPanel extends JPanel {
             UiStyle.fillRows(model, data);
         }
 
-        showStatus(rows.length + " recepții • Automat, la 10 secunde");
+        showStatus(rows.length + " recepții");
     }
 
     // Indica daca optiunile de receptie au fost citite cu succes de controller.
     public void setReady(boolean value) {
         ready = value;
+        receive.setEnabled(ready && !busy);
     }
 
     // Blocheaza operatiile pana termina cererea curenta.
     public void setBusy(boolean value) {
+        busy = value;
         day.setInputEnabled(!value);
         today.setEnabled(!value);
         receive.setEnabled(!value && ready);

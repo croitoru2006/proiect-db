@@ -13,136 +13,177 @@ import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-// Executa cererile HTTP in fundal; controller-ele il creeaza si primesc rezultatele pe firul Swing.
+// Executa HTTP in fundal si livreaza rezultatele pe Swing. Starea de mai jos apartine doar EDT-ului.
 public class TaskRunner {
-
     private static final Logger logger = LoggerFactory.getLogger(TaskRunner.class);
 
     private final SessionManager sessions;
     private final Consumer<Boolean> setBusy;
     private final Consumer<String> showStatus;
     private final Runnable sessionExpired;
-
     private boolean active;
-    private boolean busy;
+    private boolean reading;
+    private boolean writing;
+    private Runnable pendingRead;
     private int version;
 
-    // Callback-urile apartin panoului; sessions poate fi null la simulatorul fara autentificare.
-    public TaskRunner(SessionManager sessions,
-                      Consumer<Boolean> setBusy,
-                      Consumer<String> showStatus,
-                      Runnable sessionExpired) {
+    public TaskRunner(SessionManager sessions, Consumer<String> showStatus, Runnable sessionExpired) {
+        this(sessions, busy -> {
+        }, showStatus, sessionExpired);
+    }
 
+    // sessions este null numai pentru operatiile anonime ale simulatorului.
+    public TaskRunner(SessionManager sessions, Consumer<Boolean> setBusy,
+                      Consumer<String> showStatus, Runnable sessionExpired) {
         this.sessions = sessions;
         this.setBusy = setBusy;
         this.showStatus = showStatus;
         this.sessionExpired = sessionExpired;
     }
 
-    // Activeaza lucrul cand navigarea afiseaza panoul; nu porneste singur cereri.
     public void start() {
         active = true;
         version++;
-        setBusy.accept(busy);
+        setBusy.accept(writing);
     }
 
-    // Invalideaza rezultatele intarziate cand utilizatorul navigheaza sau se delogheaza.
     public void stop() {
         active = false;
         version++;
+        pendingRead = null;
     }
 
-    // Spune controllerului daca poate reporni polling-ul dupa un dialog.
     public boolean isActive() {
         return active;
     }
 
-    // Executa o citire simpla; controllerul nu are o operatie suplimentara la final.
+    // Cel mult o citire HTTP in curs. Daca se cere alta, pastram numai ultima cerere.
     public <T> void load(String operation, Supplier<ResponseEntity<T>> action, Consumer<T> success) {
-        execute(operation, action, success, () -> {
-        }, false);
-    }
-
-    // Returneaza rezultatul prin success pe Swing; finished reporneste polling-ul dupa operatii.
-    public <T> void run(String operation,
-                        Supplier<ResponseEntity<T>> action,
-                        Consumer<T> success,
-                        Runnable finished) {
-
-        execute(operation, action, success, finished, true);
-    }
-
-    // O operatie confirmata trebuie procesata pentru aceeasi sesiune chiar dupa schimbarea panoului.
-    private <T> void execute(String operation,
-                             Supplier<ResponseEntity<T>> action,
-                             Consumer<T> success,
-                             Runnable finished,
-                             boolean operationResult) {
-
-        if (!active || busy) {
+        if (!active || writing) {
             return;
         }
+        if (reading) {
+            version++;
+            pendingRead = () -> load(operation, action, success);
+            return;
+        }
+        reading = true;
+        new RequestTask<>(operation, action, success, () -> {
+        }, false).execute();
+    }
 
-        int requestVersion = version;
-        Session requestSession = sessions == null ? null : sessions.getSession();
-        String prefix = operation.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
-        String flow = prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
-        busy = true;
+    // O actiune a utilizatorului are prioritate fata de polling si blocheaza alte scrieri.
+    public <T> void run(String operation, Supplier<ResponseEntity<T>> action,
+                        Consumer<T> success, Runnable finished) {
+        if (!active || writing) {
+            return;
+        }
+        version++;
+        writing = true;
+        pendingRead = null;
         setBusy.accept(true);
+        new RequestTask<>(operation, action, success, finished, true).execute();
+    }
 
-        new SwingWorker<ResponseEntity<T>, Void>() {
-            // Swing executa HTTP-ul pe un fir separat, cu ID-ul folosit si in logurile serverului.
-            @Override
-            protected ResponseEntity<T> doInBackground() {
-                try (MDC.MDCCloseable ignored = MDC.putCloseable("flow", flow)) {
-                    logger.debug("Pornire {}", operation);
-                    return action.get();
-                }
+    // Fiecare cerere retine contextul de la pornire. Nu citeste tokenul unei sesiuni viitoare.
+    private class RequestTask<T> extends SwingWorker<ResponseEntity<T>, Void> {
+        private final String operation;
+        private final Supplier<ResponseEntity<T>> action;
+        private final Consumer<T> success;
+        private final Runnable finished;
+        private final boolean userAction;
+        private final int requestVersion = version;
+        private final Session requestSession = currentSession();
+        private final String flow;
+
+        private RequestTask(String operation, Supplier<ResponseEntity<T>> action,
+                            Consumer<T> success, Runnable finished, boolean userAction) {
+            this.operation = operation;
+            this.action = action;
+            this.success = success;
+            this.finished = finished;
+            this.userAction = userAction;
+            String prefix = operation.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+            flow = prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
+        }
+
+        @Override
+        protected ResponseEntity<T> doInBackground() {
+            try (MDC.MDCCloseable ignored = MDC.putCloseable("flow", flow)) {
+                logger.debug("Pornire {}", operation);
+                return action.get();
             }
+        }
 
-            // Swing primeste rezultatul; cele doua catch-uri sunt cerute de SwingWorker.get().
-            @Override
-            protected void done() {
-                boolean sameSession = sessions == null || sessions.getSession() == requestSession;
-                boolean current = active && requestVersion == version && sameSession;
+        @Override
+        protected void done() {
+            boolean sameSession = currentSession() == requestSession;
+            boolean currentScreen = active && requestVersion == version && sameSession;
 
-                try (MDC.MDCCloseable ignored = MDC.putCloseable("flow", flow)) {
-                    try {
-                        if (!sameSession || (!current && !operationResult)) {
-                            return;
-                        }
-
-                        ResponseEntity<T> response = get();
-
-                        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                            success.accept(response.getBody());
-                        } else {
-                            showStatus.accept(operation + " nu a reusit (HTTP "
-                                    + response.getStatusCode().value() + "). Verifica logurile.");
-
-                            int status = response.getStatusCode().value();
-                            if (requestSession != null && (status == 401 || status == 403)) {
-                                sessionExpired.run();
-                            }
-                        }
-                    } catch (InterruptedException exception) {
-                        Thread.currentThread().interrupt();
-                        logger.warn("{} intrerupt", operation);
-                    } catch (ExecutionException exception) {
-                        logger.error("{} nereusit", operation, exception.getCause());
-                        showStatus.accept(operation + " nu a reusit. Verifica logurile.");
-                    } finally {
-                        busy = false;
-
-                        if (active) {
-                            setBusy.accept(false);
-                            if (current) {
-                                finished.run();
-                            }
-                        }
+            try (MDC.MDCCloseable ignored = MDC.putCloseable("flow", flow)) {
+                try {
+                    // Citirile vechi sunt ignorate. O scriere confirmata ramane relevanta in aceeasi sesiune.
+                    if (!sameSession || (!currentScreen && !userAction)) {
+                        return;
                     }
+                    handleResponse(get());
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    logger.warn("{} intrerupt", operation);
+                } catch (ExecutionException exception) {
+                    logger.error("{} nereusit", operation, exception.getCause());
+                    showStatus.accept(operation + " nu a reusit. Verifica logurile.");
+                } finally {
+                    finishRequest(currentScreen);
                 }
             }
-        }.execute();
+        }
+
+        private void handleResponse(ResponseEntity<T> response) {
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                success.accept(response.getBody());
+                return;
+            }
+
+            String message = response.getHeaders().getFirst("FuelFlow-Message");
+            if (message == null) {
+                message = operation + " nu a reușit (HTTP " + response.getStatusCode().value() + "). Verifică logurile.";
+            }
+            showStatus.accept(message);
+
+            int status = response.getStatusCode().value();
+            if (requestSession != null && (status == 401 || status == 403)) {
+                sessionExpired.run();
+            }
+        }
+
+        private void finishRequest(boolean currentScreen) {
+            if (userAction) {
+                writing = false;
+            } else {
+                reading = false;
+            }
+            if (!active) {
+                return;
+            }
+            if (userAction) {
+                setBusy.accept(false);
+            }
+            if (currentScreen) {
+                finished.run();
+            }
+            if (!writing && !reading && pendingRead != null) {
+                Runnable next = pendingRead;
+                pendingRead = null;
+                next.run();
+            }
+        }
+    }
+
+    private Session currentSession() {
+        if (sessions == null) {
+            return null;
+        }
+        return sessions.getSession();
     }
 }

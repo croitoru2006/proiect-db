@@ -15,14 +15,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 // Leaga selectia casierului de incasare sau raportare; HTTP-ul ruleaza numai prin TaskRunner.
-public class VanzariController {
+public class VanzariController implements ScreenController {
 
     private final VanzariPanel panel;
     private final CasierApi api;
     private final TaskRunner tasks;
     private final PollingManager polling;
 
-    // ClientApplication injecteaza manual componentele sesiunii si actiunea de reautentificare.
+    // StatieController injecteaza manual componentele sesiunii si actiunea de reautentificare.
     public VanzariController(VanzariPanel panel, CasierApi api,
                              SessionManager sessions, Runnable expired) {
 
@@ -35,12 +35,14 @@ public class VanzariController {
     }
 
     // Navigation porneste citirea imediata cand afiseaza vanzarile.
+    @Override
     public void start() {
         tasks.start();
         polling.start();
     }
 
     // Navigation opreste timerul si ignora rezultatele intarziate la parasirea panoului.
+    @Override
     public void stop() {
         polling.stop();
         tasks.stop();

@@ -107,7 +107,7 @@ public class SimulatorFrame extends JFrame {
         values.setOpaque(false);
         quantity.setFont(new Font(Font.MONOSPACED, Font.BOLD, 32));
         total.setFont(new Font(Font.MONOSPACED, Font.BOLD, 32));
-        quantity.setForeground(UiStyle.GREEN);
+        quantity.setForeground(UiStyle.ACCENT);
         values.add(quantity);
         values.add(total);
 

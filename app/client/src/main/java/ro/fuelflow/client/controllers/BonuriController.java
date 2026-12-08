@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 // Gestioneaza citirea si anularea bonurilor proprii; transmite marcajele catre panoul de vanzari.
-public class BonuriController {
+public class BonuriController implements ScreenController {
 
     private final BonuriPanel panel;
     private final CasierApi api;
@@ -22,7 +22,7 @@ public class BonuriController {
     private final PollingManager polling;
     private final Consumer<List<BonResponse.Linie>> onCancelled;
 
-    // ClientApplication injecteaza componentele si legatura vizuala cu vanzarile revenite.
+    // StatieController injecteaza componentele si legatura vizuala cu vanzarile revenite.
     public BonuriController(BonuriPanel panel, CasierApi api, SessionManager sessions,
                             Runnable expired, Consumer<List<BonResponse.Linie>> onCancelled) {
 
@@ -37,12 +37,14 @@ public class BonuriController {
     }
 
     // Navigation activeaza polling-ul la intrarea in istoric.
+    @Override
     public void start() {
         tasks.start();
         polling.start();
     }
 
     // Navigation opreste lucrul si goleste datele vizibile la iesire.
+    @Override
     public void stop() {
         polling.stop();
         tasks.stop();

@@ -19,13 +19,13 @@ import java.util.Objects;
 // Stilul si formatarea comuna a interfetei; panourile il folosesc fara logica HTTP sau comerciala.
 public final class UiStyle {
 
-    public static final Color BACKGROUND = new Color(241, 245, 249);
+    public static final Color BACKGROUND = new Color(255, 250, 245);
     public static final Color TEXT = new Color(25, 45, 54);
     public static final Color MUTED = new Color(100, 116, 139);
-    public static final Color GREEN = new Color(15, 118, 110);
-    public static final Color LINE = new Color(216, 226, 232);
+    public static final Color ACCENT = new Color(194, 65, 12);
+    public static final Color LINE = new Color(237, 219, 205);
     public static final Color RED = new Color(175, 45, 45);
-    public static final Color SELECTED = new Color(222, 243, 235);
+    public static final Color SELECTED = new Color(255, 237, 213);
 
     // Clasa are doar functii de prezentare comune si nu se instantiaza.
     private UiStyle() {
@@ -35,13 +35,13 @@ public final class UiStyle {
     public static void install() {
         FlatLightLaf.setup();
         UIManager.put("defaultFont", new Font("Segoe UI", Font.PLAIN, 14));
-        UIManager.put("TitlePane.background", GREEN);
-        UIManager.put("TitlePane.inactiveBackground", GREEN);
+        UIManager.put("TitlePane.background", ACCENT);
+        UIManager.put("TitlePane.inactiveBackground", ACCENT);
         UIManager.put("TitlePane.foreground", Color.WHITE);
         UIManager.put("TitlePane.inactiveForeground", Color.WHITE);
-        UIManager.put("ToggleButton.selectedBackground", GREEN);
-        UIManager.put("ToggleButton.hoverSelectedBackground", GREEN);
-        UIManager.put("ToggleButton.focusedSelectedBackground", GREEN);
+        UIManager.put("ToggleButton.selectedBackground", ACCENT);
+        UIManager.put("ToggleButton.hoverSelectedBackground", ACCENT);
+        UIManager.put("ToggleButton.focusedSelectedBackground", ACCENT);
     }
 
     // Returneaza un titlu pentru antetul unui panou sau dialog.
@@ -67,11 +67,19 @@ public final class UiStyle {
         button.setFocusPainted(false);
         button.setContentAreaFilled(true);
         button.setOpaque(true);
-        button.setBackground(primary ? GREEN : Color.WHITE);
-        button.setForeground(primary ? Color.WHITE : TEXT);
+        Color background = Color.WHITE;
+        Color foreground = TEXT;
+        Color border = LINE;
+        if (primary) {
+            background = ACCENT;
+            foreground = Color.WHITE;
+            border = ACCENT;
+        }
+        button.setBackground(background);
+        button.setForeground(foreground);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         button.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(primary ? GREEN : LINE),
+                BorderFactory.createLineBorder(border),
                 BorderFactory.createEmptyBorder(11, 15, 11, 15)
         ));
         return button;
@@ -111,8 +119,13 @@ public final class UiStyle {
             // JTable foloseste tipul valorii pentru compararea corecta a sumelor si datelor.
             @Override
             public Class<?> getColumnClass(int column) {
-                return getRowCount() == 0 || getValueAt(0, column) == null
-                        ? Object.class : getValueAt(0, column).getClass();
+                for (int row = 0; row < getRowCount(); row++) {
+                    Object value = getValueAt(row, column);
+                    if (value != null) {
+                        return value.getClass();
+                    }
+                }
+                return Object.class;
             }
         };
     }
@@ -139,17 +152,17 @@ public final class UiStyle {
 
                 super.getTableCellRendererComponent(source, value, selected, focus, row, column);
                 setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
-                setHorizontalAlignment(value instanceof Number ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                setHorizontalAlignment(SwingConstants.CENTER);
                 setForeground(selected ? source.getSelectionForeground() : TEXT);
 
-                String heading = source.getColumnName(column);
-                if ("Bon".equals(heading) || "Livrare".equals(heading) || "Comandă".equals(heading)) {
-                    setHorizontalAlignment(SwingConstants.CENTER);
-                }
-
                 if (value instanceof BigDecimal amount) {
-                    setText("Litri".equals(source.getColumnName(column))
-                            ? amount.stripTrailingZeros().toPlainString() : money(amount));
+                    String heading = source.getColumnName(column);
+                    String lower = heading.toLowerCase(Locale.ROOT);
+                    boolean money = lower.contains("preț") || lower.contains("cost") || lower.contains("valoare")
+                            || lower.contains("sumă") || lower.contains("încas") || lower.contains("total")
+                            || lower.contains("numerar") || lower.contains("card") || lower.contains("tarif")
+                            || lower.equals("bază") || lower.equals("tva");
+                    setText(heading.contains("%") ? amount.stripTrailingZeros().toPlainString() + " %" : money ? money(amount) : amount.stripTrailingZeros().toPlainString());
                 } else if (value instanceof LocalDateTime date) {
                     setText(date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")));
                 } else if (value instanceof LocalDate date) {
@@ -157,6 +170,22 @@ public final class UiStyle {
                 } else if ("anulat".equals(value)) {
                     setText("Bon anulat");
                     setForeground(RED);
+                } else if (value instanceof Boolean flag) {
+                    setText(flag ? "Da" : "Nu");
+                    if (flag && "Alertă".equals(source.getColumnName(column))) {
+                        setForeground(RED);
+                    }
+                } else if (value instanceof String text) {
+                    setText(switch (text) {
+                        case "plasata" -> "În așteptare";
+                        case "livrata" -> "Livrată";
+                        case "anulata" -> "Anulată";
+                        case "deschis" -> "Deschis";
+                        case "recuperat" -> "Recuperat";
+                        case "anuntata politia" -> "Anunțată poliția";
+                        case "inchis" -> "Închis";
+                        default -> text;
+                    });
                 }
 
                 return this;
@@ -166,6 +195,10 @@ public final class UiStyle {
         table.setDefaultRenderer(Object.class, renderer);
         table.setDefaultRenderer(Number.class, renderer);
         table.setDefaultRenderer(BigDecimal.class, renderer);
+        table.setDefaultRenderer(Boolean.class, renderer);
+        if (table.getTableHeader().getDefaultRenderer() instanceof DefaultTableCellRenderer header) {
+            header.setHorizontalAlignment(SwingConstants.CENTER);
+        }
         return table;
     }
 

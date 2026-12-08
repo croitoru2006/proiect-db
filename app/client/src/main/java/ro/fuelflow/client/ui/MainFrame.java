@@ -14,7 +14,7 @@ public class MainFrame extends JFrame {
     // Pastreaza dimensiunile existente ale aplicatiei si centrul ferestrei.
     public MainFrame() {
         setTitle("FuelFlow");
-        getRootPane().putClientProperty("JRootPane.titleBarBackground", UiStyle.GREEN);
+        getRootPane().putClientProperty("JRootPane.titleBarBackground", UiStyle.ACCENT);
         getRootPane().putClientProperty("JRootPane.titleBarForeground", Color.WHITE);
         setSize(1200, 800);
         setMinimumSize(new Dimension(900, 600));
@@ -38,5 +38,16 @@ public class MainFrame extends JFrame {
     // Navigation cere afisarea unui panou deja construit.
     public void showPanel(String name) {
         cardLayout.show(contentPanel, name);
+    }
+
+    // Elimina componentele si datele sesiunii la logout.
+    public void removePanel(String name) {
+        for (Component component : contentPanel.getComponents()) {
+            if (name.equals(component.getName())) {
+                contentPanel.remove(component);
+            }
+        }
+        contentPanel.revalidate();
+        contentPanel.repaint();
     }
 }

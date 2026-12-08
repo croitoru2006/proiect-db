@@ -43,7 +43,7 @@ public class AuthService {
             return null;
         }
 
-        Angajat angajat = angajatRepository.findByUsername(request.getUsername().strip()).orElse(null);
+        Angajat angajat = angajatRepository.findByUsername(request.getUsername().strip());
 
         if (angajat == null) {
             logger.warn("Login refuzat: cont inexistent, inactiv sau statie inactiva");

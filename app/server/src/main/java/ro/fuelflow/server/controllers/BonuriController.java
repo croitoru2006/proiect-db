@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import ro.fuelflow.server.dto.bonuri.BonRequest;
 import ro.fuelflow.server.dto.bonuri.BonResponse;
 import ro.fuelflow.server.models.Angajat;
-import ro.fuelflow.server.security.CasierAccess;
+import ro.fuelflow.server.security.StatieAccess;
 import ro.fuelflow.server.services.BonuriService;
 
 import java.time.LocalDate;
@@ -23,10 +23,10 @@ import java.util.List;
 public class BonuriController {
 
     private final BonuriService service;
-    private final CasierAccess access;
+    private final StatieAccess access;
 
     // Spring injecteaza serviciul tranzactional si verificarea casierului.
-    public BonuriController(BonuriService service, CasierAccess access) {
+    public BonuriController(BonuriService service, StatieAccess access) {
         this.service = service;
         this.access = access;
     }
@@ -55,7 +55,10 @@ public class BonuriController {
         }
 
         BonResponse receipt = service.detail(employee, id);
-        return receipt == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(receipt);
+        if (receipt == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(receipt);
     }
 
     // Returneaza bonul incasat sau 400; regulile numerice ale cererii sunt validate prin @Valid.
@@ -69,7 +72,10 @@ public class BonuriController {
         }
 
         BonResponse receipt = service.issue(employee, request);
-        return receipt == null ? ResponseEntity.badRequest().build() : ResponseEntity.ok(receipt);
+        if (receipt == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(receipt);
     }
 
     // Returneaza bonul anulat cu selectia desprinsa sau 409 daca operatia nu mai este permisa.
@@ -81,8 +87,9 @@ public class BonuriController {
         }
 
         BonResponse receipt = service.cancel(employee, id);
-        return receipt == null
-                ? ResponseEntity.status(HttpStatus.CONFLICT).build()
-                : ResponseEntity.ok(receipt);
+        if (receipt == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+        return ResponseEntity.ok(receipt);
     }
 }

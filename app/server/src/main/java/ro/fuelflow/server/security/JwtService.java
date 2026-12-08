@@ -33,7 +33,7 @@ public class JwtService {
         Instant now = Instant.now();
 
         JwtClaimsSet.Builder builder = JwtClaimsSet.builder();
-        builder.issuer("fuelflow");
+        builder.issuer(JwtConfig.ISSUER);
         builder.subject(angajat.getIdAngajat().toString());
         builder.issuedAt(now);
         builder.expiresAt(now.plusSeconds(ttlSeconds));

@@ -74,21 +74,21 @@ public class BonuriService {
         receipts.pay(id, "numerar", request.getNumerar());
         receipts.pay(id, "card", request.getCard());
 
-        // Starea incidentelor nu se modifica prin incasare; este responsabilitatea viitorului manager/admin.
+        // Starea incidentelor nu se modifica prin incasare; managerul o gestioneaza separat.
         logger.info("Bon {} emis: {} vanzari, {} lei, casier {}, statie {}",
                 id, selected.size(), total, employee.getIdAngajat(), employee.getIdStatie());
 
-        return receipts.detail(id, employee.getIdStatie(), employee.getIdAngajat());
+        return receipts.detail(id, employee.getIdStatie(), issuer(employee));
     }
 
     // Returneaza istoricul propriu catre controller, filtrat dupa zi si statia curenta.
     public List<BonResponse> list(Angajat employee, LocalDate day) {
-        return receipts.list(employee.getIdStatie(), employee.getIdAngajat(), day);
+        return receipts.list(employee.getIdStatie(), issuer(employee), day);
     }
 
     // Returneaza bonul accesibil sau null pentru un ID care nu apartine casierului.
     public BonResponse detail(Angajat employee, long id) {
-        return receipts.detail(id, employee.getIdStatie(), employee.getIdAngajat());
+        return receipts.detail(id, employee.getIdStatie(), issuer(employee));
     }
 
     // Returneaza si liniile dinaintea T05, pentru marcajul temporar din client; nu schimba schema.
@@ -98,17 +98,22 @@ public class BonuriService {
             return null;
         }
 
-        BonResponse receipt = receipts.detail(id, employee.getIdStatie(), employee.getIdAngajat());
+        BonResponse receipt = receipts.detail(id, employee.getIdStatie(), issuer(employee));
 
         if (receipt == null || !"valid".equals(receipt.getStare())) {
             logger.warn("Anulare refuzata: bon {} inexistent, anulat sau emis de alt casier", id);
             return null;
         }
 
-        receipts.cancel(id, employee.getIdStatie(), employee.getIdAngajat());
+        receipts.cancel(id, employee.getIdStatie(), issuer(employee));
         receipt.setStare("anulat");
 
         logger.info("Bon {} anulat de casierul {}; vanzarile revin la incasare", id, employee.getIdAngajat());
         return receipt;
+    }
+
+    // Administratorul poate consulta si anula orice bon al statiei selectate; celelalte roluri doar bonurile proprii.
+    private Long issuer(Angajat employee) {
+        return "ADMIN".equals(employee.getFunctie()) ? null : employee.getIdAngajat();
     }
 }

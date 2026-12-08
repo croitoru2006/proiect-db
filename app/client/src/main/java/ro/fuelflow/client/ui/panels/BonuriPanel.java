@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-// Afiseaza bonurile proprii si selectia pentru consultare sau anulare; nu executa HTTP.
+// Afiseaza bonurile permise rolului si selectia pentru consultare sau anulare; nu executa HTTP.
 public class BonuriPanel extends JPanel {
 
     private final DateField day = new DateField();
@@ -34,8 +34,13 @@ public class BonuriPanel extends JPanel {
     private Runnable onCancel = () -> {
     };
 
-    // ClientApplication creeaza panoul si BonuriController ii leaga actiunile.
+    // Varianta operatorului afiseaza istoricul propriu.
     public BonuriPanel() {
+        this(false);
+    }
+
+    // Administratorul vede toate bonurile statiei selectate, iar operatorii doar bonurile proprii.
+    public BonuriPanel(boolean admin) {
         setLayout(new BorderLayout(0, 16));
         setOpaque(false);
 
@@ -48,12 +53,15 @@ public class BonuriPanel extends JPanel {
 
         JPanel top = new JPanel(new BorderLayout(0, 14));
         top.setOpaque(false);
-        top.add(UiStyle.title("Bonurile mele"), BorderLayout.NORTH);
+        top.add(UiStyle.title(admin ? "Bonurile stației" : "Bonurile mele"), BorderLayout.NORTH);
         top.add(bar, BorderLayout.SOUTH);
 
         add(top, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
+        if (admin) {
+            status.setText(" ");
+        }
         initListeners();
         updateButtons();
     }
@@ -120,7 +128,7 @@ public class BonuriPanel extends JPanel {
             rows = List.of(updated);
         }
 
-        showStatus(rows.size() + " bonuri • Încasări valide: " + UiStyle.money(total) + " • Automat, la 5 secunde");
+        showStatus(rows.size() + " bonuri • Încasări: " + UiStyle.money(total));
         updateButtons();
     }
 

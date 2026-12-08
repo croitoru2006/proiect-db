@@ -44,7 +44,7 @@ public class VanzariPanel extends JPanel {
     private Runnable onReport = () -> {
     };
 
-    // ClientApplication creeaza panoul pentru sesiunea casierului autentificat.
+    // StatieController creeaza panoul pentru sesiunea casierului autentificat.
     public VanzariPanel() {
         initComponents();
         initListeners();
@@ -156,7 +156,7 @@ public class VanzariPanel extends JPanel {
         if (visible == 0) {
             JPanel empty = UiStyle.card(new BorderLayout());
             String message = rows.isEmpty()
-                    ? "Nu sunt vânzări de încasat. Lista se actualizează automat."
+                    ? "Nu sunt vânzări de încasat."
                     : "Nu există rezultate pentru filtrul ales.";
             empty.add(UiStyle.muted(message));
             empty.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
@@ -190,7 +190,7 @@ public class VanzariPanel extends JPanel {
 
         JLabel amount = new JLabel(UiStyle.money(sale.getValoare()));
         amount.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        amount.setForeground("INCARCARE_EV".equals(sale.getTip()) ? new Color(37, 99, 235) : UiStyle.GREEN);
+        amount.setForeground("INCARCARE_EV".equals(sale.getTip()) ? new Color(37, 99, 235) : UiStyle.ACCENT);
 
         JButton select = UiStyle.button("Selectează", false);
         Runnable toggle = () -> {
@@ -324,7 +324,7 @@ public class VanzariPanel extends JPanel {
             render();
         }
 
-        showStatus("Automat, la 3 secunde");
+        showStatus(" ");
     }
 
     // BonuriController furnizeaza liniile anulate; marcajele exista doar in aceasta sesiune de client.

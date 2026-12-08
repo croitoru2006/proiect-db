@@ -10,8 +10,8 @@ public final class LoginPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private static final Color VERDE = new Color(15, 118, 110);
-    private static final Color FUNDAL = new Color(240, 244, 246);
+    private static final Color ACCENT = new Color(194, 65, 12);
+    private static final Color BACKGROUND = new Color(255, 250, 245);
     private static final Color TEXT = new Color(23, 42, 49);
 
     private final JTextField utilizatorField;
@@ -27,7 +27,7 @@ public final class LoginPanel extends JPanel {
         loginButton = new JButton("Login");
 
         setLayout(new GridBagLayout());
-        setBackground(FUNDAL);
+        setBackground(BACKGROUND);
 
         add(createForm(), new GridBagConstraints());
     }
@@ -166,7 +166,7 @@ public final class LoginPanel extends JPanel {
 
         loginButton.setFont(
                 new Font("Segoe UI", Font.BOLD, 14));
-        loginButton.setBackground(VERDE);
+        loginButton.setBackground(ACCENT);
         loginButton.setForeground(Color.WHITE);
         loginButton.setFocusPainted(false);
         loginButton.setCursor(
@@ -225,13 +225,13 @@ public final class LoginPanel extends JPanel {
                 RenderingHints.VALUE_ANTIALIAS_ON
         );
 
-        desen.setColor(VERDE);
+        desen.setColor(ACCENT);
         desen.fillRoundRect(0, 0, 48, 48, 14, 14);
 
         desen.setColor(Color.WHITE);
         desen.fillRoundRect(10, 10, 20, 29, 4, 4);
 
-        desen.setColor(VERDE);
+        desen.setColor(ACCENT);
         desen.fillRoundRect(14, 14, 12, 9, 2, 2);
 
         desen.setColor(Color.WHITE);

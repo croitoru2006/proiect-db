@@ -29,6 +29,9 @@ public class SimulatorController {
     @PostMapping("/alimentari")
     public ResponseEntity<VanzareResponse> finish(@Valid @RequestBody SimulatorRequest request) {
         VanzareResponse sale = service.finish(request);
-        return sale == null ? ResponseEntity.badRequest().build() : ResponseEntity.ok(sale);
+        if (sale == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(sale);
     }
 }

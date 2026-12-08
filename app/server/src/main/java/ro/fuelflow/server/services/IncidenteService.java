@@ -68,11 +68,22 @@ public class IncidenteService {
             incidents.create(sale, employee.getIdAngajat(), plate, description);
         }
 
-        logger.info("{} incidente raportate de casierul {}, statie {}",
+        logger.info("{} incidente raportate de angajatul {}, statie {}",
                 selected.size(), employee.getIdAngajat(), employee.getIdStatie());
 
         return incidents.list(employee.getIdStatie());
     }
 
-    // De implementat pentru manager/admin: actualizarea starii incidentelor.
+    // ManagerController foloseste aceasta operatie; plata si bonul vanzarii raman neschimbate.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<IncidentResponse> changeState(Angajat employee, long id, String state) {
+        if (!stations.lock(employee.getIdStatie()) || !incidents.changeState(id, employee.getIdStatie(), state)) {
+            logger.warn("Schimbare stare incident {} refuzata pentru statia {}", id, employee.getIdStatie());
+            return null;
+        }
+        logger.info("Incident {} -> {}, manager {}, statie {}", id, state, employee.getIdAngajat(), employee.getIdStatie());
+        return incidents.list(employee.getIdStatie());
+    }
+
+    // Administratorul foloseste aceeasi operatie in statia selectata; raportul retelei ramane separat.
 }

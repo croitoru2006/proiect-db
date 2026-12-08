@@ -11,7 +11,7 @@ public final class Session {
     private final String employeeName;
     private final String stationName;
 
-    // LoginPanelController construieste sesiunea din raspunsul serverului.
+    // LoginPanelController o construieste; ClientApplication o inregistreaza in SessionManager.
     public Session(String token, Long userId, String username,
                    String role, Long stationId, String employeeName, String stationName) {
         this.token = token;
@@ -56,5 +56,22 @@ public final class Session {
     // Returneaza denumirea statiei pentru antetul casierului.
     public String getStationName() {
         return stationName;
+    }
+
+    public boolean isAdmin() {
+        return "ADMIN".equals(role);
+    }
+
+    public boolean canManage() {
+        return isAdmin() || "MANAGER".equals(role);
+    }
+
+    public boolean hasStation() {
+        return stationId != null;
+    }
+
+    // Schimbarea statiei nu modifica sesiunea folosita de cererile deja pornite.
+    public Session withStation(Long id, String name) {
+        return new Session(token, userId, username, role, id, employeeName, name);
     }
 }

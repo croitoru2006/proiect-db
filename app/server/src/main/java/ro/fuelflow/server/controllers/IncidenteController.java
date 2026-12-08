@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import ro.fuelflow.server.dto.incidente.IncidentRequest;
 import ro.fuelflow.server.dto.incidente.IncidentResponse;
 import ro.fuelflow.server.models.Angajat;
-import ro.fuelflow.server.security.CasierAccess;
+import ro.fuelflow.server.security.StatieAccess;
 import ro.fuelflow.server.services.IncidenteService;
 
 import java.util.List;
@@ -20,10 +20,10 @@ import java.util.List;
 public class IncidenteController {
 
     private final IncidenteService service;
-    private final CasierAccess access;
+    private final StatieAccess access;
 
     // Spring creeaza controllerul cu serviciul si verificarea contului curent.
-    public IncidenteController(IncidenteService service, CasierAccess access) {
+    public IncidenteController(IncidenteService service, StatieAccess access) {
         this.service = service;
         this.access = access;
     }
@@ -50,8 +50,9 @@ public class IncidenteController {
         }
 
         List<IncidentResponse> rows = service.report(employee, request);
-        return rows == null
-                ? ResponseEntity.status(HttpStatus.CONFLICT).build()
-                : ResponseEntity.ok(rows);
+        if (rows == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+        return ResponseEntity.ok(rows);
     }
 }

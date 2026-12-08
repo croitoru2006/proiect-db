@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 import ro.fuelflow.server.models.Angajat;
 
 import java.util.List;
-import java.util.Optional;
 
 // Citeste conturile prin SQL; DataClassRowMapper inlocuieste maparea manuala a coloanelor.
 @Repository
@@ -25,8 +24,8 @@ public class AngajatRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    // Executa Q01 parametrizata; returneaza contul eligibil catre AuthService sau CasierAccess.
-    public Optional<Angajat> findByUsername(String username) {
+    // Executa Q01 parametrizata; returneaza contul eligibil catre AuthService sau StatieAccess.
+    public Angajat findByUsername(String username) {
         String sql = """
                 SELECT a.id_angajat, a.id_statie, UPPER(a.functie) AS functie,
                        a.utilizator, a.parola_hash, a.activ,
@@ -40,6 +39,9 @@ public class AngajatRepository {
 
         List<Angajat> rows = jdbcTemplate.query(sql, rowMapper, username);
         logger.debug("Q01: {} conturi eligibile", rows.size());
-        return rows.stream().findFirst();
+        if (rows.isEmpty()) {
+            return null;
+        }
+        return rows.getFirst();
     }
 }

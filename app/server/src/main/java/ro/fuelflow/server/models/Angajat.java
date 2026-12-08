@@ -79,4 +79,18 @@ public class Angajat {
     public String getNumeStatie() {
         return numeStatie;
     }
+
+    public boolean isAdmin() {
+        return "ADMIN".equals(functie);
+    }
+
+    public boolean canManage() {
+        return isAdmin() || "MANAGER".equals(functie);
+    }
+
+    // StatieAccess aplica acest context dupa verificarea administratorului si a statiei.
+    public Angajat withStation(Long stationId, String stationName) {
+        return new Angajat(idAngajat, stationId, functie, utilizator, parolaHash,
+                activ, nume, prenume, stationName);
+    }
 }

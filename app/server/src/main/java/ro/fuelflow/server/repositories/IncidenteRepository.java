@@ -47,4 +47,15 @@ public class IncidenteRepository {
         Long electricId = "INCARCARE_EV".equals(sale.getTip()) ? sale.getId() : null;
         inserts.execute(sql, fuelId, electricId, employeeId, plate, description);
     }
+
+    // Verifica apartenenta la statie si modifica numai starea; serviciul a blocat deja statia.
+    public boolean changeState(long id, long stationId, String state) {
+        List<Long> found = jdbc.queryForList(
+                "SELECT id_incident FROM v_incidente WHERE id_incident = ? AND id_statie = ?", Long.class, id, stationId);
+        if (found.isEmpty()) {
+            return false;
+        }
+        jdbc.update("UPDATE INCIDENT_NEPLATA SET stare = ? WHERE id_incident = ?", state, id);
+        return true;
+    }
 }

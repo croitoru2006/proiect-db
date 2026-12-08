@@ -2,6 +2,7 @@ package ro.fuelflow.client.ui.panels;
 
 import ro.fuelflow.client.api.dto.incidente.IncidentResponse;
 import ro.fuelflow.client.ui.style.UiStyle;
+import ro.fuelflow.client.ui.style.UiStyle.Choice;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -11,7 +12,7 @@ import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.util.regex.Pattern;
 
-// Panou de consultare; nu contine butoane de modificare a starii incidentelor.
+// Casierul consulta incidentele, iar managerul poate modifica manual starea administrativa.
 public class IncidentePanel extends JPanel {
 
     private final JTextField search = UiStyle.field("", 20);
@@ -20,9 +21,18 @@ public class IncidentePanel extends JPanel {
             "ID", "Tip", "Vânzare", "Produs", "Valoare", "Înmatriculare", "Data", "Stare", "Plată"
     );
     private final JTable table = UiStyle.table(model);
+    private final boolean editable;
+    private final JComboBox<Choice<String>> state = new JComboBox<>();
+    private final JButton saveState = UiStyle.button("Salvează starea", true);
+    private boolean busy;
 
-    // ClientApplication creeaza panoul, iar controllerul ii transmite lista statiei.
-    public IncidentePanel() {
+    // StatieController creeaza panoul, iar controllerul ii transmite lista statiei.
+    public IncidentePanel(boolean editable) {
+        this.editable = editable;
+        table.getColumnModel().getColumn(0).setPreferredWidth(45);
+        table.getColumnModel().getColumn(2).setPreferredWidth(65);
+        table.getColumnModel().getColumn(6).setMinWidth(165);
+        table.getColumnModel().getColumn(7).setMinWidth(145);
         setLayout(new BorderLayout(0, 16));
         setOpaque(false);
 
@@ -37,9 +47,28 @@ public class IncidentePanel extends JPanel {
         heading.add(filter, BorderLayout.SOUTH);
 
         add(heading, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setOpaque(false);
+        content.add(new JScrollPane(table), BorderLayout.CENTER);
+        if (editable) {
+            state.addItem(new Choice<>("deschis", "Deschis"));
+            state.addItem(new Choice<>("recuperat", "Recuperat"));
+            state.addItem(new Choice<>("anuntata politia", "Anunțată poliția"));
+            state.addItem(new Choice<>("inchis", "Închis"));
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+            actions.setOpaque(false);
+            actions.add(new JLabel("Stare incident"));
+            actions.add(state);
+            actions.add(saveState);
+            actions.add(UiStyle.muted("Schimbarea stării nu înregistrează o plată."));
+            content.add(actions, BorderLayout.SOUTH);
+        }
+        add(content, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
+        table.getSelectionModel().addListSelectionListener(event -> showSelection());
+        state.addActionListener(event -> updateButtons());
         initSearch();
+        updateButtons();
     }
 
     // Filtreaza local tabelul, fara cereri suplimentare la fiecare litera.
@@ -95,7 +124,7 @@ public class IncidentePanel extends JPanel {
             UiStyle.fillRows(model, data);
         }
 
-        showStatus(rows.length + " incidente • Starea se gestionează de manager/admin • Automat, la 5 secunde");
+        showStatus(rows.length + " incidente");
     }
 
     // Goleste datele la parasirea panoului.
@@ -104,9 +133,51 @@ public class IncidentePanel extends JPanel {
         model.setRowCount(0);
     }
 
-    // Respecta contractul comun TaskRunner; nu exista operatii de blocat pe acest panou consultabil.
+    // Blocheaza actiunea managerului pe durata unei cereri; casierul ramane doar cu citirea.
     public void setBusy(boolean value) {
-        setCursor(Cursor.getPredefinedCursor(value ? Cursor.WAIT_CURSOR : Cursor.DEFAULT_CURSOR));
+        busy = value;
+        updateButtons();
+    }
+
+    // Returneaza ID-ul selectat catre controller, inclusiv dupa filtrare sau sortare.
+    public Long selectedId() {
+        int selected = table.getSelectedRow();
+        return selected < 0 ? null : ((Number) model.getValueAt(table.convertRowIndexToModel(selected), 0)).longValue();
+    }
+
+    // Returneaza codul SQL al starii alese de manager.
+    public String selectedState() {
+        int selected = state.getSelectedIndex();
+        return selected < 0 ? null : state.getItemAt(selected).getValue();
+    }
+
+    // Afiseaza starea randului curent in lista managerului.
+    private void showSelection() {
+        int selected = table.getSelectedRow();
+        if (editable && selected >= 0) {
+            Object current = model.getValueAt(table.convertRowIndexToModel(selected), 7);
+            for (int index = 0; index < state.getItemCount(); index++) {
+                if (state.getItemAt(index).getValue().equals(current)) {
+                    state.setSelectedIndex(index);
+                    break;
+                }
+            }
+        }
+        updateButtons();
+    }
+
+    // Activeaza salvarea doar pentru manager, cu selectie si o stare schimbata.
+    private void updateButtons() {
+        int selected = table.getSelectedRow();
+        boolean changed = selected >= 0 && !java.util.Objects.equals(selectedState(),
+                model.getValueAt(table.convertRowIndexToModel(selected), 7));
+        state.setEnabled(editable && !busy && selected >= 0);
+        saveState.setEnabled(editable && !busy && changed);
+    }
+
+    // Controllerul managerului leaga salvarea; casierul nu afiseaza aceasta actiune.
+    public void onChangeState(Runnable callback) {
+        saveState.addActionListener(event -> callback.run());
     }
 
     // Afiseaza starea citirii datelor.
